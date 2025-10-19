@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>キャリアRPG診断｜行動原理×成長ルート（20問）</title>
+  <meta name="description" content="5段階でポチポチ答えるだけ。20問で『勇者・賢者・アーティスト・クラフター』の行動原理タイプを診断し、今の不安の正体とレベルアップの鍵を提示。CSVエクスポート対応。" />
+  <style>
+    :root {
+      --bg: #0b0c10;
+      --card: #13151a;
+      --muted: #9aa1aa;
+      --text: #e7e9ee;
+      --accent: #7c9cff;
+      --accent2: #68d391;
+      --border: #232633;
+      --warn: #f6ad55;
+    }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      background: linear-gradient(180deg, #0b0c10 0%, #0f1117 100%);
+      color: var(--text);
+    }
+    .container { max-width: 960px; margin: 0 auto; padding: 24px; }
+    .card {
+      background: radial-gradient(1200px 300px at 50% -50%, rgba(124,156,255,.08), transparent 60%), var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    h1 { font-size: clamp(22px, 3.2vw, 32px); margin: 0 0 8px; letter-spacing: .3px; }
+    .sub { color: var(--muted); margin-bottom: 20px; }
+    .row { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 720px) { .row { grid-template-columns: 1fr 1fr; } }
+
+    .q-card { border: 1px solid var(--border); border-radius: 14px; padding: 16px; background: rgba(255,255,255,0.02); }
+    .q-title { font-weight: 600; margin-bottom: 10px; }
+    .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: center; }
+    .dot {
+      height: 40px; border-radius: 20px; border: 1px solid var(--border);
+      display: grid; place-items: center; cursor: pointer; position: relative; background: rgba(255,255,255,0.03);
+      transition: transform .06s ease, border-color .2s ease, background .2s ease;
+      user-select: none;
+    }
+    .dot:hover { transform: translateY(-1px); }
+    .dot[data-active="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(124,156,255,.25) inset; background: rgba(124,156,255,.08); }
+    .scale-label { grid-column: 1 / -1; color: var(--muted); font-size: 12px; text-align: center; margin-top: 6px; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    button, .btn {
+      background: linear-gradient(180deg, #7c9cff, #5c7af0);
+      color: white; border: none; border-radius: 12px; padding: 12px 16px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 8px 20px rgba(92,122,240,.25);
+    }
+    button.secondary { background: linear-gradient(180deg, #2b2f3c, #20232e); box-shadow: none; color: #d6d9e0; border: 1px solid var(--border); }
+    button.warn { background: linear-gradient(180deg, #f6ad55, #e07a1f); box-shadow: 0 8px 20px rgba(240,141,59,.25); }
+
+    .progress { height: 10px; background: #171a21; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .bar { height: 100%; width: 0; background: linear-gradient(90deg, #7c9cff, #68d391); transition: width .3s ease; }
+
+    .result { margin-top: 24px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; font-size: 12px; border:1px solid var(--border); color: var(--muted); background: rgba(255,255,255,0.03); }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+    @media (min-width: 900px){ .grid-2 { grid-template-columns: 1.1fr .9fr; } }
+    .type-card { border:1px solid var(--border); border-radius: 14px; padding: 16px; background: rgba(255,255,255,0.02); }
+
+    .scores { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+    .score { background: rgba(255,255,255,0.03); border:1px solid var(--border); border-radius: 10px; padding: 8px; text-align:center; font-weight:700; }
+
+    .small { font-size: 12px; color: var(--muted); }
+    .footer { margin-top: 26px; color: var(--muted); font-size: 12px; }
+    a { color: #9fb7ff; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>🎮 キャリアRPG診断</h1>
+      <div class="sub">20問に直感で回答 → 「勇者・賢者・アーティスト・クラフター」の行動原理タイプを判定。<br/>結果に基づいて <b>今の不安の正体</b> と <b>レベルアップの鍵</b> を表示します。<br/>5段階の丸をクリックして進めてください（左=全く当てはまらない / 右=とても当てはまる）。</div>
+
+      <div class="progress" aria-label="回答進捗"><div class="bar" id="bar"></div></div>
+
+      <div class="controls" style="margin-top:12px">
+        <input id="uname" placeholder="ニックネーム（任意）" style="flex:1; min-width:180px; background:#0f1218; border:1px solid var(--border); color:var(--text); border-radius:10px; padding:10px 12px;" />
+        <button id="btnExport" class="secondary" title="ローカル保存のCSVを書き出し">📤 回答CSVエクスポート</button>
+        <button id="btnReset" class="secondary">↺ リセット</button>
+      </div>
+
+      <div id="qwrap" class="row" style="margin-top:18px"></div>
+
+      <div class="controls">
+        <button id="btnSubmit">✅ 診断する</button>
+        <button id="btnShare" class="secondary" title="結果をURL化してコピー">🔗 結果リンクをコピー</button>
+        <span id="msg" class="small"></span>
+      </div>
+
+      <div id="result" class="result hidden"></div>
+
+      <div class="footer">© キャリアRPG診断｜単一HTML・オフライン対応／結果はブラウザにのみ保存されます（localStorage）。</div>
+    </div>
+  </div>
+
+<script>
+/** =========================
+ * データ定義
+ * ======================= */
+const TYPES = [
+  { key: 'hero', name: '⚔️ 勇者タイプ（行動重視）' },
+  { key: 'sage', name: '📜 賢者タイプ（分析重視）' },
+  { key: 'artist', name: '🎨 アーティストタイプ（価値観重視）' },
+  { key: 'crafter', name: '⚙️ クラフタータイプ（構築重視）' },
+];
+
+const QUESTIONS = [
+  // 勇者 1-5
+  { t:'hero', q:'考えるより先に動く方だ。' },
+  { t:'hero', q:'新しい環境でも物怖じせず飛び込める。' },
+  { t:'hero', q:'失敗してもすぐに再挑戦できる。' },
+  { t:'hero', q:'決断は早い方が良いと感じる。' },
+  { t:'hero', q:'周囲を巻き込みながら物事を進めるのが得意だ。' },
+  // 賢者 6-10
+  { t:'sage', q:'物事はまず情報収集してから進めたい。' },
+  { t:'sage', q:'計画を立てるのが好きだ。' },
+  { t:'sage', q:'準備不足のまま動くのは不安になる。' },
+  { t:'sage', q:'決める前に複数の選択肢を比較検討する。' },
+  { t:'sage', q:'分析や検証が楽しいと感じる。' },
+  // アーティスト 11-15
+  { t:'artist', q:'自分らしさや美意識を大切にしたい。' },
+  { t:'artist', q:'直感で物事を選ぶことが多い。' },
+  { t:'artist', q:'人の感情や空気の変化に敏感だ。' },
+  { t:'artist', q:'表現する活動（書く/描く/話す等）が好きだ。' },
+  { t:'artist', q:'心が動かないとパフォーマンスが落ちる。' },
+  // クラフター 16-20
+  { t:'crafter', q:'コツコツ積み上げる作業が苦にならない。' },
+  { t:'crafter', q:'仕組み化や手順化が好きだ。' },
+  { t:'crafter', q:'変化よりも安定を優先したい。' },
+  { t:'crafter', q:'品質や精度に強いこだわりがある。' },
+  { t:'crafter', q:'裏方で支える役割にやりがいを感じる。' },
+];
+
+const INSIGHTS = {
+  hero: {
+    title: '⚔️ 勇者タイプ（行動重視）',
+    worry: '動き続けていないと不安になり、立ち止まると「負けた気持ち」になりやすい。スピードに周囲が追いつかず、調整不足で空回りすることも。',
+    key: '立ち止まる勇気を“戦略”に。短い振り返りで方向修正し、回復フェーズをクエストに組み込む。',
+    subquest: 'サブクエスト：廃都の灯をもう一度ともす — 失われた希望に灯をともす行動が、あなたの次の道を照らす。'
+  },
+  sage: {
+    title: '📜 賢者タイプ（分析重視）',
+    worry: '準備不足への不安から行動が後回しになりやすい。周囲が進むと焦燥感が高まりがち。',
+    key: '60点で動いて、経験から学ぶ。小さな実験を繰り返して“不確実性への耐性”を育てる。',
+    subquest: 'サブクエスト：封印された遺跡の謎を解く — 知識を体験に接続すると、世界が立体になっていく。'
+  },
+  artist: {
+    title: '🎨 アーティストタイプ（価値観重視）',
+    worry: '感情の波でモチベが上下しやすい。理想と現実のギャップに疲れて情熱の矛先を見失うことがある。',
+    key: '感情の“翻訳”を習慣に。言語化や第三者への共有で、感性を継続力へ変換する。',
+    subquest: 'サブクエスト：忘れられた村のポスターを描く — 小さな表現が、誰かの記憶に灯りをともす。'
+  },
+  crafter: {
+    title: '⚙️ クラフタータイプ（構築重視）',
+    worry: '変化に慎重になりすぎ、停滞への不安を抱えがち。挑戦の一歩が重くなる。',
+    key: '日常の1%を変える“小さな冒険”を。積み上げを保ったまま柔軟性を育てる。',
+    subquest: 'サブクエスト：砂漠の街でギルドを築く — つながりと仕組みが、次の物語の拠点になる。'
+  }
+};
+
+/** =========================
+ * 生成処理
+ * ======================= */
+const qwrap = document.getElementById('qwrap');
+const msg = document.getElementById('msg');
+const bar = document.getElementById('bar');
+
+function renderQuestions() {
+  qwrap.innerHTML = '';
+  QUESTIONS.forEach((item, idx) => {
+    const id = `q${idx}`;
+    const card = document.createElement('div');
+    card.className = 'q-card';
+    card.innerHTML = `
+      <div class="q-title">${idx+1}. ${item.q}</div>
+      <div class="scale" role="radiogroup" aria-label="質問${idx+1}">
+        ${[1,2,3,4,5].map(v => `
+          <div class="dot" data-q="${id}" data-v="${v}" tabindex="0" aria-checked="false" role="radio">${v}</div>
+        `).join('')}
+        <div class="scale-label">全く当てはまらない ｜ やや当てはまらない ｜ どちらともいえない ｜ やや当てはまる ｜ とても当てはまる</div>
+      </div>
+    `;
+    qwrap.appendChild(card);
+  });
+}
+renderQuestions();
+
+// 状態
+const answers = new Map();
+
+function updateProgress() {
+  const pct = Math.round((answers.size / QUESTIONS.length) * 100);
+  bar.style.width = pct + '%';
+}
+
+function onDotClick(e){
+  const dot = e.currentTarget;
+  const q = dot.getAttribute('data-q');
+  const v = Number(dot.getAttribute('data-v'));
+  answers.set(q, v);
+  // mark active within same group
+  dot.parentElement.querySelectorAll('.dot').forEach(d => d.setAttribute('data-active', 'false'));
+  dot.setAttribute('data-active', 'true');
+  updateProgress();
+}
+
+// クリック/キー対応
+qwrap.addEventListener('click', (ev) => {
+  const t = ev.target.closest('.dot');
+  if (t) onDotClick({ currentTarget: t });
+});
+qwrap.addEventListener('keydown', (ev) => {
+  const t = ev.target.closest('.dot');
+  if(!t) return;
+  if(ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onDotClick({ currentTarget: t }); }
+});
+
+/** =========================
+ * 診断ロジック
+ * ======================= */
+function computeScores() {
+  if (answers.size < QUESTIONS.length) {
+    throw new Error('未回答があります。全20問に回答してください。');
+  }
+  const sum = { hero:0, sage:0, artist:0, crafter:0 };
+  QUESTIONS.forEach((q, i) => {
+    const v = answers.get('q'+i) || 0;
+    sum[q.t] += v; // 1-5
+  });
+  // 正規化（0-100）
+  const maxPerType = 5 * (QUESTIONS.length / 4);
+  const score = Object.fromEntries(Object.entries(sum).map(([k,v])=>[k, Math.round((v / maxPerType) * 100)]));
+  const sorted = Object.entries(score).sort((a,b)=>b[1]-a[1]);
+  return { score, primary: sorted[0][0], secondary: sorted[1][0] };
+}
+
+function resultView({ score, primary, secondary }){
+  const uname = (document.getElementById('uname').value || '').trim();
+  const pInfo = INSIGHTS[primary];
+  const sInfo = INSIGHTS[secondary];
+
+  const scoresHtml = `
+    <div class="scores" aria-label="スコア">
+      <div class="score">勇者<br><span>${score.hero}</span></div>
+      <div class="score">賢者<br><span>${score.sage}</span></div>
+      <div class="score">アーティスト<br><span>${score.artist}</span></div>
+      <div class="score">クラフター<br><span>${score.crafter}</span></div>
+    </div>`;
+
+  const html = `
+    <div class="pill">診断結果 ${uname ? '｜' + escapeHtml(uname) : ''}</div>
+    <h2 style="margin:8px 0 0">${pInfo.title}</h2>
+    <div class="grid-2">
+      <div class="type-card">
+        <h3 style="margin:0 0 6px">🧩 今のあなたが抱えやすい不安</h3>
+        <p style="margin-top:0">${pInfo.worry}</p>
+        <h3 style="margin:14px 0 6px">🔑 レベルアップの鍵</h3>
+        <p style="margin-top:0">${pInfo.key}</p>
+        <h3 style="margin:14px 0 6px">🗺️ 物語のヒント</h3>
+        <p style="margin-top:0">${pInfo.subquest}</p>
+      </div>
+      <div class="type-card">
+        <h3 style="margin:0 0 6px">🧭 セカンドタイプ</h3>
+        <p style="margin-top:0"><b>${sInfo.title}</b> の資質も強め。状況次第でこちらの戦い方がハマります。</p>
+        <div style="margin:10px 0">${scoresHtml}</div>
+        <div class="small">※ スコアはタイプの強さ（0-100）。上下は優劣ではありません。</div>
+      </div>
+    </div>
+  `;
+  return html;
+}
+
+function escapeHtml(s){ return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m])); }
+
+/** =========================
+ * 保存・共有・CSV
+ * ======================= */
+function saveResult(payload){
+  const key = 'careerRPG_v1_records';
+  const arr = JSON.parse(localStorage.getItem(key) || '[]');
+  arr.push(payload);
+  localStorage.setItem(key, JSON.stringify(arr));
+}
+
+function toCSV(){
+  const key = 'careerRPG_v1_records';
+  const arr = JSON.parse(localStorage.getItem(key) || '[]');
+  if(!arr.length) { toast('まだ保存された回答がありません'); return; }
+  const header = ['timestamp','name','hero','sage','artist','crafter','primary','secondary'];
+  const rows = arr.map(r => [r.timestamp, r.name||'', r.score.hero, r.score.sage, r.score.artist, r.score.crafter, r.primary, r.secondary]);
+  const csv = [header.join(','), ...rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n');
+  const blob = new Blob(["\ufeff"+csv], {type:'text/csv;charset=utf-8;'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'careerRPG_results.csv';
+  a.click();
+}
+
+function shareLink(data){
+  const base = location.href.split('#')[0].split('?')[0];
+  const payload = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+  const url = `${base}?r=${payload}`;
+  navigator.clipboard.writeText(url).then(()=>toast('結果リンクをコピーしました')).catch(()=>toast('コピーに失敗しました'));
+}
+
+function loadFromQuery(){
+  const params = new URLSearchParams(location.search);
+  if(!params.has('r')) return null;
+  try{
+    const json = decodeURIComponent(escape(atob(params.get('r'))));
+    return JSON.parse(json);
+  }catch(e){ return null; }
+}
+
+function toast(text){
+  msg.textContent = text;
+  setTimeout(()=>{ msg.textContent=''; }, 2200);
+}
+
+/** =========================
+ * ハンドラ
+ * ======================= */
+const btnSubmit = document.getElementById('btnSubmit');
+const btnReset = document.getElementById('btnReset');
+const btnExport = document.getElementById('btnExport');
+const btnShare = document.getElementById('btnShare');
+const resultEl = document.getElementById('result');
+
+btnSubmit.addEventListener('click', () => {
+  try{
+    const r = computeScores();
+    const payload = {
+      timestamp: new Date().toISOString(),
+      name: (document.getElementById('uname').value||'').trim(),
+      score: r.score, primary: r.primary, secondary: r.secondary
+    };
+    resultEl.innerHTML = resultView(r);
+    resultEl.classList.remove('hidden');
+    saveResult(payload);
+    toast('診断結果を保存しました（このブラウザ内）');
+    // スクロール
+    resultEl.scrollIntoView({behavior:'smooth', block:'start'});
+  } catch (e) {
+    toast(e.message || '未回答があります');
+  }
+});
+
+btnReset.addEventListener('click', () => {
+  answers.clear();
+  renderQuestions();
+  resultEl.classList.add('hidden');
+  updateProgress();
+});
+
+btnExport.addEventListener('click', toCSV);
+
+btnShare.addEventListener('click', () => {
+  try{
+    const r = computeScores();
+    const data = { n:(document.getElementById('uname').value||'').trim(), s:r.score, p:r.primary, s2:r.secondary };
+    shareLink(data);
+  }catch(e){ toast('全問に回答してから共有してください'); }
+});
+
+// クエリからの復元（共有リンク用）
+(function initFromQuery(){
+  const data = loadFromQuery();
+  if(!data) return;
+  // スコアだけのリンクなので、タイプ名と見栄えを再構築
+  const score = data.s || {}; // {hero,sage,artist,crafter}
+  const sorted = Object.entries(score).sort((a,b)=>b[1]-a[1]);
+  const r = { score, primary: data.p || sorted[0][0], secondary: data.s2 || sorted[1][0] };
+  resultEl.innerHTML = resultView(r);
+  resultEl.classList.remove('hidden');
+})();
+
+updateProgress();
+</script>
+</body>
+</html>
